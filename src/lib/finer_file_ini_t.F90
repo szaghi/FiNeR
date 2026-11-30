@@ -654,6 +654,8 @@ contains
   character(*),    intent(in)   :: option_name   !< Option name.
   character(len=:), allocatable :: key           !< Section name, achar(0), option name.
   type(string), allocatable     :: grown(:)      !< Log keys, enlarged.
+  type(access_log), pointer     :: reads         !< The log (an alias: ifx up to 2026.1 refuses move_alloc into it
+                                                 !< through `self`, intent(in), although its target may be defined).
   integer(I4P)                  :: k             !< Counter.
 
   if (.not.associated(self%reads)) return
@@ -662,14 +664,15 @@ contains
   do k=1, self%reads%n
     if (self%reads%keys(k) == key) return
   enddo
-  if (.not.allocated(self%reads%keys)) allocate(self%reads%keys(1:16))
-  if (self%reads%n == size(self%reads%keys, dim=1)) then
-    allocate(grown(1:2*self%reads%n))
-    grown(1:self%reads%n) = self%reads%keys(1:self%reads%n)
-    call move_alloc(from=grown, to=self%reads%keys)
+  reads => self%reads
+  if (.not.allocated(reads%keys)) allocate(reads%keys(1:16))
+  if (reads%n == size(reads%keys, dim=1)) then
+    allocate(grown(1:2*reads%n))
+    grown(1:reads%n) = reads%keys(1:reads%n)
+    call move_alloc(from=grown, to=reads%keys)
   endif
-  self%reads%n = self%reads%n + 1
-  self%reads%keys(self%reads%n) = key
+  reads%n = reads%n + 1
+  reads%keys(reads%n) = key
   endsubroutine mark_read
 
   elemental function index_option(self, back, section_name, option_name) result(ind)
