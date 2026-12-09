@@ -152,7 +152,9 @@ files differ: rerun it and commit its outputs after any change to the examples o
 Diagrams: `python3 scripts/docs_diagrams.py` writes `docs/diagrams/*.svg`, inlined with `<!--@include: -->`, coloured and
 animated by the `.finer-diagram` rules of `custom.css` (CSS animations, off under `prefers-reduced-motion`).
 Identity: Sumi family, the *Kakko* mark (the section bracket `[ · ]`) in the *Aizome* palette (indigo ink on washi,
-pale indigo on night). Assets in `docs/public/` (`hero`, `logo`, `favicon*`, `icons/<name>{,-dark}.svg`: the 6 home
-features plus `get`, `add`, `lines`, `semi` for guide pages); the palette is the token block at the top of
-`docs/.vitepress/theme/custom.css`. The SVGs are generated geometry: never hand-edit them. The generator is not in this
+pale indigo on night). Assets in `docs/public/` (`logo`, the full mark of the hero and the README; `logo-nav`, the
+navbar mark; `favicon*`; `icons/<name>{,-dark}.svg`: the 6 home features plus `get`, `add`, `lines`, `semi` for guide
+pages); `docs/public/gallery/` holds the home gallery, rendered by `scripts/gallery.sh`; the palette is the token
+block at the top of `docs/.vitepress/theme/custom.css`.
+The SVGs are generated geometry: never hand-edit them. The generator is not in this
 repository; it ships in the `source/` folder of the identity kit (`finer-identity.zip`).

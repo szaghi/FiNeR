@@ -188,3 +188,24 @@
 /* animated terminal sessions of the examples (docs/examples/images, scripts/ansi2svg.py) */
 .finer-casts { display: flex; justify-content: center; margin: 1.4rem 0; }
 .finer-casts img { max-width: 100%; border-radius: 10px; box-shadow: 0 10px 30px rgba(18, 22, 32, 0.18); }
+
+/* the gallery of the home page: terminal windows rendered by scripts/gallery.sh, each in a light and a dark drawing,
+   the page showing the one of its theme; three to a row on a wide screen, one on a phone */
+.vp-doc .finer-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+  margin: 16px 0;
+}
+.vp-doc .finer-gallery figure { margin: 0; }
+.vp-doc .finer-gallery figure p { margin: 0; }
+.vp-doc .finer-gallery img { width: 100%; height: auto; }
+.vp-doc .finer-gallery figcaption p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .finer-gallery .dark-only { display: none; }
+.dark .vp-doc .finer-gallery .light-only { display: none; }
+.dark .vp-doc .finer-gallery .dark-only { display: block; }

@@ -1,28 +1,33 @@
 #!/usr/bin/env python3
-"""Render a terminal capture (text with ANSI SGR colours) as an SVG image of a terminal window.
+"""Render terminal captures (text with ANSI SGR colours) as SVG images of a terminal window.
 
-Usage: ansi2svg.py CAPTURE.ansi IMAGE.svg
+Usage: ansi2svg.py [--theme dark|light] [--cols N] [--rows N] [--title TEXT] CAPTURE.ansi [CAPTURE.ansi ...] IMAGE.svg
        ansi2svg.py --cast IMAGE.svg CAPTURE.ansi [CAPTURE.ansi ...]
 
-The second form renders the captures as one animated terminal session: each command is typed, then its output
-flows in, the window scrolling as a terminal does; the session restarts after a pause. The animation is SMIL with
-discrete steps (no script), so it plays wherever the image is shown, a GitHub README included, and it depends only
-on the captures: the same captures give the same bytes.
+The first form renders the captures, one after the other, in one still window --cols characters wide (default: the
+longest line) showing at least --rows lines; a line longer than the window wraps, as it does in a terminal. The colours
+are the documentation's night (--theme dark, the default) or day (--theme light).
+The second form renders the captures as one animated terminal session, in the night colours: each command is typed,
+then its output flows in, the window scrolling as a terminal does; the session restarts after a pause. The animation
+is SMIL with discrete steps (no script), so it plays wherever the image is shown, a GitHub README included.
+In both forms a line that opens with "$ " is a command, its prompt drawn in the accent, and the same captures give the
+same bytes.
 
-Used by scripts/docs_examples.sh for the runs marked "!image ID" and for the "!cast NAME ID ..." sessions: the images
-are generated, never edited by hand.
+Used by scripts/docs_examples.sh for the runs marked "!image ID" and for the "!cast NAME ID ..." sessions, and by
+scripts/gallery.sh for the gallery of the landing pages (light and dark): the images are generated, never edited by
+hand. The font is the family's code face, IBM Plex Mono (the viewer's monospace when it is not installed).
 Only the SGR sequences the examples write are interpreted (reset, bold, italics, underline, the 8 colours and their bright
 variants); any other escape sequence is dropped.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
-import sys
 from html import escape
 
 FONT = 14  # font size (px)
-CHAR = 8.43  # width of a character (px), monospace
+CHAR = 8.4  # width of a character (px): IBM Plex Mono advances 600/1000 em
 LINE = 19  # line height (px)
 PAD = 18  # padding around the text (px)
 BAR = 32  # height of the title bar (px)
@@ -36,23 +41,34 @@ READ = 1.4  # after an output, plus
 READ_LINE = 0.08  # for each of its lines,
 HOLD = 4.0  # and after the last output, before the session restarts
 COLUMNS = 64  # width of the window of a cast, at least (characters)
-COLOURS = {  # the Aizome night palette of the FiNeR identity (docs/.vitepress/theme/custom.css)
-    30: "#343842",
-    31: "#e8a0a0",
-    32: "#a8d0b0",
-    33: "#e6cf98",
-    34: "#9db8ea",
-    35: "#c4b0e6",
-    36: "#9cd2d8",
-    37: "#e9edf4",
+FAMILY = "'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
+THEMES = {  # the palettes of the FiNeR identity (docs/.vitepress/theme/custom.css): Aizome night and Aizome washi
+    "dark": {
+        "background": "#121620",  # --finer-ground
+        "bar": "#1d212b",  # --finer-ground-raised
+        "border": "#343842",  # --finer-line
+        "ink": "#e9edf4",  # --finer-ink
+        "dim": "#9ea2aa",  # --finer-ink-muted
+        "dots": "#7e828a",  # --finer-mesh
+        "accent": "#9db8ea",  # --finer-seal
+        "sgr": ["#343842", "#e8a0a0", "#a8d0b0", "#e6cf98", "#9db8ea", "#c4b0e6", "#9cd2d8", "#e9edf4"],
+    },
+    "light": {
+        "background": "#f0f0ee",  # --finer-ground-alt, the code blocks' ground
+        "bar": "#e1e2e1",  # --finer-line
+        "border": "#d3d4d3",  # --finer-line, a step darker: the window stands on the page
+        "ink": "#151c2b",  # --finer-ink
+        "dim": "#6a6e77",  # --finer-ink-muted
+        "dots": "#8d9096",  # --finer-mesh
+        "accent": "#2c4f8f",  # --finer-seal
+        "sgr": ["#151c2b", "#a33a3a", "#2f6b3f", "#7a5c00", "#2c4f8f", "#6b4596", "#1f6670", "#6a6e77"],
+    },
 }
-FOREGROUND = "#e9edf4"
-BACKGROUND = "#121620"
 SGR = re.compile(r"\x1b\[([0-9;]*)m")
 OTHER = re.compile(r"\x1b\[[0-9;?]*[A-Za-ln-z]")  # every escape sequence but SGR
 
 
-def spans(line: str) -> list[tuple[str, dict[str, object]]]:
+def spans(line: str, theme: dict) -> list[tuple[str, dict[str, object]]]:
     """Split a line into (text, style) pieces."""
     style: dict[str, object] = {}
     pieces: list[tuple[str, dict[str, object]]] = []
@@ -70,13 +86,32 @@ def spans(line: str) -> list[tuple[str, dict[str, object]]]:
             elif code == 4:
                 style["underline"] = True
             elif 30 <= code <= 37:
-                style["fill"] = COLOURS[code]
+                style["fill"] = theme["sgr"][code - 30]
             elif 90 <= code <= 97:
-                style["fill"] = COLOURS[code - 60]
+                style["fill"] = theme["sgr"][code - 90]
         pos = match.end()
     if pos < len(line):
         pieces.append((line[pos:], dict(style)))
     return pieces
+
+
+def wrap(line: str, cols: int) -> list[str]:
+    """The rows a line takes in a window of cols characters (the SGR sequences carried over the breaks)."""
+    rows, row, width, style = [], "", 0, ""
+    for piece in re.split(f"({SGR.pattern})", line):
+        if piece is None or piece == "":
+            continue
+        if SGR.fullmatch(piece):
+            row += piece
+            style = "" if piece in ("\x1b[m", "\x1b[0m") else style + piece
+            continue
+        for char in piece:
+            if width == cols:
+                rows.append(row)
+                row, width = style, 0
+            row += char
+            width += 1
+    return rows + [row]
 
 
 def tspan(text: str, style: dict[str, object]) -> str:
@@ -93,26 +128,44 @@ def tspan(text: str, style: dict[str, object]) -> str:
     return f"<tspan{attributes}>{escape(text)}</tspan>" if attributes else escape(text)
 
 
-def render(capture: str) -> str:
-    """The SVG of a capture."""
-    lines = [OTHER.sub("", line) for line in capture.rstrip("\n").split("\n")]
-    width = max(len(SGR.sub("", line)) for line in lines)
-    w = round(2 * PAD + width * CHAR)
-    h = round(BAR + 2 * PAD + len(lines) * LINE - (LINE - FONT))
+def body(line: str, command: bool, theme: dict) -> str:
+    """The SVG text of one row: a command's prompt in the accent."""
+    if command:
+        return f'<tspan fill="{theme["accent"]}">$</tspan>{escape(SGR.sub("", line)[1:])}'
+    return "".join(tspan(text, style) for text, style in spans(line, theme))
+
+
+def render(captures: list[str], theme: dict, cols: int | None, rows: int, title: str) -> str:
+    """The SVG of a still terminal window showing the captures."""
+    lines = [OTHER.sub("", line) for capture in captures for line in capture.rstrip("\n").split("\n")]
+    cols = cols or max(len(SGR.sub("", line)) for line in lines)
+    screen: list[tuple[str, bool]] = []  # (row, is the first row of a command)
+    for line in lines:
+        for n, row in enumerate(wrap(line, cols)):
+            screen.append((row, n == 0 and line.startswith("$ ")))
+    w = round(2 * PAD + cols * CHAR)
+    h = round(BAR + 2 * PAD + max(rows, len(screen)) * LINE - (LINE - FONT))
+    label = escape(title or SGR.sub("", lines[0]).lstrip("$ "))
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
-        f'<rect width="{w}" height="{h}" rx="8" fill="{BACKGROUND}"/>',
-        '<circle cx="18" cy="16" r="6" fill="#7e828a"/><circle cx="38" cy="16" r="6" fill="#7e828a"/>',
-        '<circle cx="58" cy="16" r="6" fill="#9db8ea"/>',
-        f'<text font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="{FONT}" '
-        f'fill="{FOREGROUND}" xml:space="preserve">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
+        f'aria-label="{label}">',
+        f"<title>{label}</title>",
+        f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="8" fill="{theme["background"]}" '
+        f'stroke="{theme["border"]}"/>',
+        f'<path d="M0.5 {BAR}V8.5a8 8 0 0 1 8-8h{w - 17}a8 8 0 0 1 8 8V{BAR}z" fill="{theme["bar"]}" '
+        f'stroke="{theme["border"]}"/>',
+        f'<circle cx="18" cy="16" r="6" fill="{theme["dots"]}"/><circle cx="38" cy="16" r="6" fill="{theme["dots"]}"/>'
+        f'<circle cx="58" cy="16" r="6" fill="{theme["accent"]}"/>',
     ]
-    for n, line in enumerate(lines):
+    if title:
+        out.append(
+            f'<text x="{w / 2:.1f}" y="21" text-anchor="middle" font-family="{FAMILY}" font-size="12" '
+            f'fill="{theme["dim"]}">{escape(title)}</text>'
+        )
+    out.append(f'<text font-family="{FAMILY}" font-size="{FONT}" fill="{theme["ink"]}" xml:space="preserve">')
+    for n, (row, command) in enumerate(screen):
         y = BAR + PAD + FONT + n * LINE - (LINE - FONT)
-        body = "".join(tspan(text, style) for text, style in spans(line))
-        if line.startswith("$ "):
-            body = f'<tspan fill="#9db8ea">$</tspan>{escape(SGR.sub("", line)[1:])}'
-        out.append(f'<tspan x="{PAD}" y="{y}">{body}</tspan>')
+        out.append(f'<tspan x="{PAD}" y="{y}">{body(row, command, theme)}</tspan>')
     out.append("</text></svg>")
     return "\n".join(out) + "\n"
 
@@ -126,12 +179,9 @@ def steps(attribute: str, values: list[str], times: list[float], total: float) -
     )
 
 
-def render_cast(captures: list[str]) -> str:
+def render_cast(captures: list[str], theme: dict) -> str:
     """The animated SVG of a session: the captures one after the other, each command typed."""
-    scenes = [
-        [OTHER.sub("", line) for line in capture.rstrip("\n").split("\n")]
-        for capture in captures
-    ]
+    scenes = [[OTHER.sub("", line) for line in capture.rstrip("\n").split("\n")] for capture in captures]
     lines = [line for scene in scenes for line in scene] + ["$ "]
     rows = min(ROWS, len(lines))
     w = round(2 * PAD + max([COLUMNS] + [len(SGR.sub("", line)) for line in lines]) * CHAR)
@@ -150,24 +200,17 @@ def render_cast(captures: list[str]) -> str:
         t += READ + READ_LINE * (len(scene) - 1)
     shown.append(t)
     total = t + HOLD
-    top = (
-        BAR + PAD - (LINE - FONT) - 1
-    )  # of the first row: the rows scrolled away are cut on a row boundary
+    top = BAR + PAD - (LINE - FONT) - 1  # of the first row: the rows scrolled away are cut on a row boundary
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
-        f'<rect width="{w}" height="{h}" rx="8" fill="{BACKGROUND}"/>',
-        '<circle cx="18" cy="16" r="6" fill="#7e828a"/><circle cx="38" cy="16" r="6" fill="#7e828a"/>',
-        '<circle cx="58" cy="16" r="6" fill="#9db8ea"/>',
+        f'<rect width="{w}" height="{h}" rx="8" fill="{theme["background"]}"/>',
+        f'<circle cx="18" cy="16" r="6" fill="{theme["dots"]}"/><circle cx="38" cy="16" r="6" fill="{theme["dots"]}"/>',
+        f'<circle cx="58" cy="16" r="6" fill="{theme["accent"]}"/>',
         f'<clipPath id="screen"><rect y="{top}" width="{w}" height="{rows * LINE}"/></clipPath>',
-        f'<g clip-path="url(#screen)" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" '
-        f'font-size="{FONT}" fill="{FOREGROUND}"><g>',
+        f'<g clip-path="url(#screen)" font-family="{FAMILY}" font-size="{FONT}" fill="{theme["ink"]}"><g>',
     ]
-    if (
-        len(lines) > rows
-    ):  # the window scrolls by a line when a line is shown below its last row
-        offsets = ["0 0"] + [
-            f"0 {-(n + 1 - rows) * LINE}" for n in range(rows, len(lines))
-        ]
+    if len(lines) > rows:  # the window scrolls by a line when a line is shown below its last row
+        offsets = ["0 0"] + [f"0 {-(n + 1 - rows) * LINE}" for n in range(rows, len(lines))]
         keys = ";".join(f"{t / total:.5f}" for t in [0.0] + shown[rows:])
         out.append(
             f'<animateTransform attributeName="transform" type="translate" values="{";".join(offsets)}" '
@@ -175,12 +218,10 @@ def render_cast(captures: list[str]) -> str:
         )
     for n, line in enumerate(lines):
         y = BAR + PAD + FONT + n * LINE - (LINE - FONT)
-        body = "".join(tspan(text, style) for text, style in spans(line))
-        if line.startswith("$ "):
-            body = f'<tspan fill="#9db8ea">$</tspan>{escape(SGR.sub("", line)[1:])}'
         show = steps("opacity", ["0", "1"], [0.0, shown[n]], total)
         out.append(
-            f'<text x="{PAD}" y="{y}" opacity="0" xml:space="preserve">{body}{show}</text>'
+            f'<text x="{PAD}" y="{y}" opacity="0" xml:space="preserve">'
+            f'{body(line, line.startswith("$ "), theme)}{show}</text>'
         )
         if not line.startswith("$ "):
             continue
@@ -192,18 +233,16 @@ def render_cast(captures: list[str]) -> str:
         times = [0.0] + [start + k * KEY for k in range(1, keys + 1)]
         if keys:
             out.append(
-                f'<rect x="{x:.2f}" y="{y - FONT}" width="{w}" height="{LINE}" fill="{BACKGROUND}">'
+                f'<rect x="{x:.2f}" y="{y - FONT}" width="{w}" height="{LINE}" fill="{theme["background"]}">'
                 f"{steps('x', edges, times, total)}</rect>"
             )
-        leave = (
-            start + keys * KEY + ENTER
-        )  # the cursor leaves the line with the output; it stays on the last prompt
+        leave = start + keys * KEY + ENTER  # the cursor leaves the line with the output; it stays on the last prompt
         blink = steps("opacity", ["0", "0.8", "0"], [0.0, shown[n], leave], total)
         if n == len(lines) - 1:
             blink = steps("opacity", ["0", "0.8"], [0.0, shown[n]], total)
         move = steps("x", edges, times, total) if keys else ""
         out.append(
-            f'<rect x="{x:.2f}" y="{y - FONT + 1}" width="{CHAR}" height="{LINE - 3}" fill="{FOREGROUND}" '
+            f'<rect x="{x:.2f}" y="{y - FONT + 1}" width="{CHAR}" height="{LINE - 3}" fill="{theme["ink"]}" '
             f'opacity="0">{move}{blink}</rect>'
         )
     out.append("</g></g></svg>")
@@ -211,20 +250,24 @@ def render_cast(captures: list[str]) -> str:
 
 
 def main() -> None:
-    """Convert the capture (or, with --cast, the captures) named on the command line."""
-    if sys.argv[1] == "--cast":
-        image = sys.argv[2]
-        captures = []
-        for capture in sys.argv[3:]:
-            with open(capture, encoding="utf-8") as source:
-                captures.append(source.read())
-        svg = render_cast(captures)
-        with open(image, "w", encoding="utf-8") as target:
-            target.write(svg)
-        return
-    capture, image = sys.argv[1:3]
-    with open(capture, encoding="utf-8") as source:
-        svg = render(source.read())
+    """Convert the captures named on the command line into one image."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--cast", metavar="IMAGE", default=None, help="an animated session into IMAGE")
+    parser.add_argument("--theme", choices=sorted(THEMES), default="dark")
+    parser.add_argument("--cols", type=int, default=None, help="width of the window, in characters")
+    parser.add_argument("--rows", type=int, default=0, help="height of the window, in lines, at least")
+    parser.add_argument("--title", default="", help="the title of the window")
+    parser.add_argument("files", nargs="+", help="the captures, then the image (without --cast)")
+    args = parser.parse_args()
+    captures, image = (args.files, args.cast) if args.cast else (args.files[:-1], args.files[-1])
+    texts = []
+    for capture in captures:
+        with open(capture, encoding="utf-8") as source:
+            texts.append(source.read())
+    if args.cast:
+        svg = render_cast(texts, THEMES["dark"])
+    else:
+        svg = render(texts, THEMES[args.theme], args.cols, args.rows, args.title)
     with open(image, "w", encoding="utf-8") as target:
         target.write(svg)
 

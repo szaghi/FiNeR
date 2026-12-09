@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="348" viewBox="0 0 590 348" role="img" aria-label="heat: writing from scratch">
+<title>heat: writing from scratch</title>
+<rect x="0.5" y="0.5" width="589" height="347" rx="8" fill="#121620" stroke="#343842"/>
+<path d="M0.5 32V8.5a8 8 0 0 1 8-8h573a8 8 0 0 1 8 8V32z" fill="#1d212b" stroke="#343842"/>
+<circle cx="18" cy="16" r="6" fill="#7e828a"/><circle cx="38" cy="16" r="6" fill="#7e828a"/><circle cx="58" cy="16" r="6" fill="#9db8ea"/>
+<text x="295.0" y="21" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#9ea2aa">heat: writing from scratch</text>
+<text font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#e9edf4" xml:space="preserve">
+<tspan x="18" y="59"><tspan fill="#9db8ea">$</tspan> heat</tspan>
+<tspan x="18" y="78">|   case = heat.ini</tspan>
+<tspan x="18" y="97">| [summary]</tspan>
+<tspan x="18" y="116">|   steps = 4000</tspan>
+<tspan x="18" y="135">|   cells_updated = 256000</tspan>
+<tspan x="18" y="154">|   time = 0.4</tspan>
+<tspan x="18" y="173">|   residual = 3.2E-9</tspan>
+<tspan x="18" y="192">|   converged = T</tspan>
+<tspan x="18" y="211">| [probes]</tspan>
+<tspan x="18" y="230">|   x = 0.1 0.25 0.4</tspan>
+<tspan x="18" y="249">|   T = 331.25 324.5 310.125</tspan>
+<tspan x="18" y="268">|   names = p1 p2 p3</tspan>
+<tspan x="18" y="287">| [spectrum]</tspan>
+<tspan x="18" y="306">|   mode1 = (1.5,-0.25)</tspan>
+<tspan x="18" y="325">saved results.ini, iostat 0</tspan>
+</text></svg>

@@ -96,7 +96,7 @@ export default withMermaid({
     },
   },
   themeConfig: {
-    logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'FiNeR' },
+    logo: { light: '/logo-nav.svg', dark: '/logo-nav-dark.svg', alt: 'FiNeR' },
     nav: [
       { text: 'Home', link: '/' },
       { text: 'Start here', link: '/guide/', activeMatch: '^/guide/(index|installation)?$' },

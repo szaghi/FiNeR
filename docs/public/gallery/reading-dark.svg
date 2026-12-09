@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="348" viewBox="0 0 590 348" role="img" aria-label="heat: reading the case file">
+<title>heat: reading the case file</title>
+<rect x="0.5" y="0.5" width="589" height="347" rx="8" fill="#121620" stroke="#343842"/>
+<path d="M0.5 32V8.5a8 8 0 0 1 8-8h573a8 8 0 0 1 8 8V32z" fill="#1d212b" stroke="#343842"/>
+<circle cx="18" cy="16" r="6" fill="#7e828a"/><circle cx="38" cy="16" r="6" fill="#7e828a"/><circle cx="58" cy="16" r="6" fill="#9db8ea"/>
+<text x="295.0" y="21" text-anchor="middle" font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#9ea2aa">heat: reading the case file</text>
+<text font-family="'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#e9edf4" xml:space="preserve">
+<tspan x="18" y="59"><tspan fill="#9db8ea">$</tspan> heat</tspan>
+<tspan x="18" y="78">cooling of a copper rod</tspan>
+<tspan x="18" y="97">grid: 64 cells over  0.50 m</tspan>
+<tspan x="18" y="116">time: dt =  1.000E-04, 2000 steps, adaptive = T</tspan>
+<tspan x="18" y="135">conductivity:  401.0</tspan>
+<tspan x="18" y="154">origin:  0.0  0.0  0.0</tspan>
+<tspan x="18" y="173">probes (3):  0.10  0.25  0.40</tspan>
+</text></svg>

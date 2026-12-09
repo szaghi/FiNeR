@@ -115,6 +115,8 @@ at the head of its default branch, as `fobis fetch` does), so `src/third_party/`
 FiNeR = { git = "https://github.com/szaghi/FiNeR" }   # or pin a release: tag = "vX.Y.Z"
 ```
 
+fpm support starts after v2.2.0: an older tag has no `fpm.toml`.
+
 To build and test FiNeR itself:
 
 ```bash
@@ -194,6 +196,26 @@ gfortran -Istatic/mod my_program.f90 static/libfiner.a -o my_program
 `R16P` reals and complex numbers are quadruple precision only when PENF is compiled with the macro `PENF_R16P`: the
 FoBiS modes define it, CMake defines it when the compiler supports a quadruple precision real, fpm does not (there
 `R16P` is the kind of `R8P`, and `get` and `add` of `R16P` values work in double precision).
+
+### As a dependency of your project
+
+Declare FiNeR in the `fobos` of your project, after its own dependencies (`fobis fetch` is not transitive), each
+tracking its default branch:
+
+```ini
+[dependencies]
+deps_dir   = src/third_party
+BeFoR64    = https://github.com/szaghi/BeFoR64 :: branch=master
+FACE       = https://github.com/szaghi/FACE :: branch=master
+PENF       = https://github.com/szaghi/PENF :: branch=master
+StringiFor = https://github.com/szaghi/StringiFor :: branch=master
+FiNeR      = https://github.com/szaghi/FiNeR :: branch=master
+```
+
+```bash
+fobis fetch           # fetch and build
+fobis fetch --update  # re-fetch and rebuild
+```
 
 ### Coverage and documentation
 
